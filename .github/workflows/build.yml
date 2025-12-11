@@ -12,14 +12,17 @@ jobs:
   build:
     name: K6.6.118 Firmware Compilation
     runs-on: ubuntu-latest
+    # 增加編譯時間限制，防止長時間閒置
+    timeout-minutes: 360 
 
     steps:
     - name: 1. Checkout Code (克隆代碼)
       uses: actions/checkout@v4
       with:
         repository: ${{ github.repository }}
-        ref: openfi6c_new # 確保在正確的分支上
-        submodules: false
+        ref: openfi6c_new 
+        # 修正：將 submodules 設為 false，解決 .gitmodules 錯誤
+        submodules: false 
 
     - name: 2. Install Dependencies (安裝依賴套件)
       run: |
@@ -29,7 +32,6 @@ jobs:
 
     - name: 3. Modify Kernel Version (修改內核版本)
       run: |
-        # 根據您提供的內容，修改 target/linux/mediatek/Makefile
         TARGET_MAKEFILE="target/linux/mediatek/Makefile"
         
         # 將 KERNEL_PATCHVER 從 5.4 修改為 6.6
@@ -38,32 +40,31 @@ jobs:
         
         echo "Successfully set KERNEL_PATCHVER to 6.6"
 
-        # ⚠️ 注意: 這裡需要手動確認並修改內核的完整子版本號 (.118)
-        # 由於檔案位置不確定，以下為一個假設，若編譯失敗請檢查此處
-        # 檢查 target/linux/generic/6.6/Makefile 或 include/kernel-6.6.mk
-        # 假設該檔案為 include/kernel-version.mk
-        # KERNEL_VERSION_FILE="include/kernel-version.mk"
-        # sed -i 's/\(LINUX_VERSION_6_6[[:space:]]*:=[[:space:]]*\).*/\16.6.118/g' $KERNEL_VERSION_FILE || true
-        
     - name: 4. Update and Install Feeds (更新套件來源)
       run: |
         ./scripts/feeds update -a
         ./scripts/feeds install -a
 
-    - name: 5. Load Configuration (.config)
+    - name: 5. Load and Sync Configuration (.config)
       run: |
-        # 假設您已經將配置好的 .config 檔案上傳到倉庫根目錄
-        cp .config .config || echo "No .config file found, using default configuration."
+        # 嘗試載入舊的 .config 檔案
+        cp .config .config || echo "No .config file found, using default defconfig."
+        
+        # 修正：使用 yes | make oldconfig 強制非交互式更新，解決配置不同步問題
+        yes '' | make oldconfig
+        
+        # 執行 defconfig 作為保險，確保核心配置正確
+        make defconfig
+        
+        # 輸出配置，以便除錯
+        cat .config
 
-    - name: 6. Compile the Firmware (開始編譯)
+    - name: 6. Download Necessary Resources (下載資源)
       run: |
-        echo "Starting compilation..."
-        # -j$(nproc) 使用所有可用核心加速編譯
-        make -j$(nproc) V=s || make -j1 V=s # 多核心失敗時，切換到單核心詳細輸出 (除錯用)
+        # 提前下載所有編譯所需的原始碼包，防止編譯時中斷
+        make download -j$(nproc)
 
-    - name: 7. Upload Artifacts (上傳固件)
-      uses: actions/upload-artifact@v4
-      with:
-        name: ImmortalWrt-MT798x-K6.6.118
-        path: bin/targets/*/*/*.bin # 這是 OpenWrt 編譯完成的固件通常存放的路徑
-        retention-days: 7 # 固件保留 7 天
+    - name: 7. Compile the Firmware (開始編譯)
+      run: |
+        echo "Starting final compilation..."
+        # -

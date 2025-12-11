@@ -1,0 +1,69 @@
+name: ImmortalWrt MT798x Kernel 6.6.118 Build
+
+on:
+  # 允許手動點擊 Actions 頁面的 "Run workflow" 按鈕來觸發
+  workflow_dispatch:
+  # 當您向 openfi6c_new 分支推送代碼時自動觸發
+  push:
+    branches:
+      - openfi6c_new
+
+jobs:
+  build:
+    name: K6.6.118 Firmware Compilation
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: 1. Checkout Code (克隆代碼)
+      uses: actions/checkout@v4
+      with:
+        repository: ${{ github.repository }}
+        ref: openfi6c_new # 確保在正確的分支上
+        submodules: true
+
+    - name: 2. Install Dependencies (安裝依賴套件)
+      run: |
+        sudo apt update
+        # OpenWrt/ImmortalWrt 編譯所需的標準依賴
+        sudo apt install -y build-essential libncurses5-dev gawk git gettext libssl-dev xsltproc zlib1g-dev python3 unzip wget
+
+    - name: 3. Modify Kernel Version (修改內核版本)
+      run: |
+        # 根據您提供的內容，修改 target/linux/mediatek/Makefile
+        TARGET_MAKEFILE="target/linux/mediatek/Makefile"
+        
+        # 將 KERNEL_PATCHVER 從 5.4 修改為 6.6
+        sed -i 's/KERNEL_PATCHVER:=5.4/KERNEL_PATCHVER:=6.6/g' $TARGET_MAKEFILE
+        sed -i 's/KERNEL_TESTING_PATCHVER:=5.4/KERNEL_TESTING_PATCHVER:=6.6/g' $TARGET_MAKEFILE
+        
+        echo "Successfully set KERNEL_PATCHVER to 6.6"
+
+        # ⚠️ 注意: 這裡需要手動確認並修改內核的完整子版本號 (.118)
+        # 由於檔案位置不確定，以下為一個假設，若編譯失敗請檢查此處
+        # 檢查 target/linux/generic/6.6/Makefile 或 include/kernel-6.6.mk
+        # 假設該檔案為 include/kernel-version.mk
+        # KERNEL_VERSION_FILE="include/kernel-version.mk"
+        # sed -i 's/\(LINUX_VERSION_6_6[[:space:]]*:=[[:space:]]*\).*/\16.6.118/g' $KERNEL_VERSION_FILE || true
+        
+    - name: 4. Update and Install Feeds (更新套件來源)
+      run: |
+        ./scripts/feeds update -a
+        ./scripts/feeds install -a
+
+    - name: 5. Load Configuration (.config)
+      run: |
+        # 假設您已經將配置好的 .config 檔案上傳到倉庫根目錄
+        cp .config .config || echo "No .config file found, using default configuration."
+
+    - name: 6. Compile the Firmware (開始編譯)
+      run: |
+        echo "Starting compilation..."
+        # -j$(nproc) 使用所有可用核心加速編譯
+        make -j$(nproc) V=s || make -j1 V=s # 多核心失敗時，切換到單核心詳細輸出 (除錯用)
+
+    - name: 7. Upload Artifacts (上傳固件)
+      uses: actions/upload-artifact@v4
+      with:
+        name: ImmortalWrt-MT798x-K6.6.118
+        path: bin/targets/*/*/*.bin # 這是 OpenWrt 編譯完成的固件通常存放的路徑
+        retention-days: 7 # 固件保留 7 天

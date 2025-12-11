@@ -19,7 +19,7 @@ jobs:
       with:
         repository: ${{ github.repository }}
         ref: openfi6c_new # 確保在正確的分支上
-        submodules: true
+        submodules: false
 
     - name: 2. Install Dependencies (安裝依賴套件)
       run: |

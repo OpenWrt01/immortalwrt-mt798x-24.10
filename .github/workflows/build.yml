@@ -1,0 +1,70 @@
+name: ImmortalWrt MT798x Kernel 6.6.118 Build
+
+on:
+  # 允許手動點擊 Actions 頁面的 "Run workflow" 按鈕來觸發
+  workflow_dispatch:
+  # 當您向 openfi6c_new 分支推送代碼時自動觸發
+  push:
+    branches:
+      - openfi6c_new
+
+jobs:
+  build:
+    name: K6.6.118 Firmware Compilation
+    runs-on: ubuntu-latest
+    # 增加編譯時間限制，防止長時間閒置
+    timeout-minutes: 360 
+
+    steps:
+    - name: 1. Checkout Code (克隆代碼)
+      uses: actions/checkout@v4
+      with:
+        repository: ${{ github.repository }}
+        ref: openfi6c_new 
+        # 修正：將 submodules 設為 false，解決 .gitmodules 錯誤
+        submodules: false 
+
+    - name: 2. Install Dependencies (安裝依賴套件)
+      run: |
+        sudo apt update
+        # OpenWrt/ImmortalWrt 編譯所需的標準依賴
+        sudo apt install -y build-essential libncurses5-dev gawk git gettext libssl-dev xsltproc zlib1g-dev python3 unzip wget
+
+    - name: 3. Modify Kernel Version (修改內核版本)
+      run: |
+        TARGET_MAKEFILE="target/linux/mediatek/Makefile"
+        
+        # 將 KERNEL_PATCHVER 從 5.4 修改為 6.6
+        sed -i 's/KERNEL_PATCHVER:=5.4/KERNEL_PATCHVER:=6.6/g' $TARGET_MAKEFILE
+        sed -i 's/KERNEL_TESTING_PATCHVER:=5.4/KERNEL_TESTING_PATCHVER:=6.6/g' $TARGET_MAKEFILE
+        
+        echo "Successfully set KERNEL_PATCHVER to 6.6"
+
+    - name: 4. Update and Install Feeds (更新套件來源)
+      run: |
+        ./scripts/feeds update -a
+        ./scripts/feeds install -a
+
+    - name: 5. Load and Sync Configuration (.config)
+      run: |
+        # 嘗試載入舊的 .config 檔案
+        cp .config .config || echo "No .config file found, using default defconfig."
+        
+        # 修正：使用 yes | make oldconfig 強制非交互式更新，解決配置不同步問題
+        yes '' | make oldconfig
+        
+        # 執行 defconfig 作為保險，確保核心配置正確
+        make defconfig
+        
+        # 輸出配置，以便除錯
+        cat .config
+
+    - name: 6. Download Necessary Resources (下載資源)
+      run: |
+        # 提前下載所有編譯所需的原始碼包，防止編譯時中斷
+        make download -j$(nproc)
+
+    - name: 7. Compile the Firmware (開始編譯)
+      run: |
+        echo "Starting final compilation..."
+        # -

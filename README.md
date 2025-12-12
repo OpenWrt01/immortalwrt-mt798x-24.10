@@ -7,6 +7,23 @@ Compared to upstream, we allow to use (non-upstreamable) modifications/hacks to 
 
 Default login address: http://192.168.6.1 or http://immortalwrt.lan, username: __root__, password: _none_.
 
+
+## How to Build OpenFi 6C Series 
+OpenFi 6C Travel 5G CPE : Flash 256M, DDR4-1GB, with M.2/TF Slot/USB 3.0/Giga-LAN
+
+先选择分支 openfi6c_new
+然后复制配置
+- 第一版硬件配置:
+   ```bash
+      cp defconfig/mt7981-ax3000-openfi6c1.config .config
+   ```
+- 第二版硬件配置 （增加一个5G LED， 第二版定义的软件可直接适配第一版本硬件）：
+   ```bash
+       cp defconfig/mt7981-ax3000-openfi6c.config .config
+   ```
+- Run `make V=s`
+
+
 ## Download
 Built firmware images are available for many architectures and come with a package selection to be used as WiFi home router. To quickly find a factory image usable to migrate from a vendor stock firmware to ImmortalWrt, try the *Firmware Selector*.
 
@@ -54,6 +71,27 @@ To build your own firmware you need a GNU/Linux, BSD or macOS system (case sensi
   - For more details, please see [Build system setup](https://openwrt.org/docs/guide-developer/build-system/install-buildsystem) documentation.
 
   ### Quickstart
+
+  if you only want OpenFi 6C or 6C1
+
+  1. Run `git clone -b openfi6c --single-branch --filter=blob:none https://github.com/OpenWrt01/immortalwrt-mt798x-24.10.git openfi6c_imm24` to clone the source code.
+  2. Run `cd openfi6c_imm24` to enter source directory.
+  3. Run `./scripts/feeds update -a` to obtain all the latest package definitions defined in feeds.conf / feeds.conf.default
+  4. Run `./scripts/feeds install -a` to install symlinks for all obtained packages into package/feeds/
+  5. Copy the configuration file for your device from the `defconfig` directory to the project root directory and rename it `.config`
+
+     ```
+     # MT7981 OpenFi 6c
+     cp defconfig/mt7981-ax3000-openfi6c.config .config
+
+     # MT7981 OpenFi 6c1
+     cp defconfig/mt7981-ax3000-openfi6c1.config .config
+     ```
+
+  6. Run `make` to build your firmware. This will download all sources, build the cross-compile toolchain and then cross-compile the GNU/Linux kernel & all chosen applications for your target system.
+
+  for 2410 branch
+
   1. Run `git clone -b 2410 --single-branch --filter=blob:none https://github.com/padavanonly/immortalwrt-mt798x-24.10 immortalwrt-mt798x-24.10` to clone the source code.
   2. Run `cd immortalwrt-mt798x-24.10` to enter source directory.
   3. Run `./scripts/feeds update -a` to obtain all the latest package definitions defined in feeds.conf / feeds.conf.default
